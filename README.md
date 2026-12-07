@@ -86,6 +86,65 @@ HWID создаётся сам при первом обновлении и хр�
 Одно сообщение на событие, напоминание о нерешённом — раз в сутки, «✅ решено» — когда проблема ушла. Отправка по
 умолчанию идёт через локальный прокси podkop (нужен «Mixed proxy» в основной секции). Токен хранится только на роутере.
 
+## WireGuard: телефон через домашний роутер
+
+Services → Podkop Monitor → **WireGuard**. Кнопка «Создать пира и показать QR» заводит нового клиента и один раз
+показывает готовый конфиг: QR-код для приложения WireGuard (iOS/Android) и файл `.conf`. Телефон, подключённый
+к мобильной сети, выходит в интернет через роутер, поэтому работают те же обходы podkop, что и дома.
+
+Как это устроено:
+
+- пир добавляется сразу в живой интерфейс (`wg set`) и в `/etc/config/network` — без перезапуска сети, доступ
+  не рвётся, после перезагрузки пир остаётся;
+- **приватный ключ клиента нигде не сохраняется**: он живёт в памяти скрипта и в ответе страницы. Закрыли окно —
+  конфиг потерян безвозвратно, второй раз его не показать. Это сознательно: на роутере нет того, чем можно
+  подключиться к телефону;
+- в списке ниже видно имя, адрес в туннеле, последнее подключение и трафик; кнопка «Удалить» отзывает пир
+  (например, потерянный телефон) — тоже без перезапуска сети.
+
+Сервер WireGuard в пакет не входит — интерфейс `wg0` создаётся один раз руками. Пример для порта 443/udp
+(выглядит как QUIC, «глупые» блокировки провайдеров его не трогают):
+
+```sh
+opkg install kmod-wireguard wireguard-tools
+mkdir -p /etc/wireguard && cd /etc/wireguard
+umask 077 && wg genkey > server.key && wg pubkey < server.key > server.pub
+
+uci set network.wg0=interface
+uci set network.wg0.proto='wireguard'
+uci set network.wg0.private_key="$(cat server.key)"
+uci set network.wg0.listen_port='443'
+uci set network.wg0.mtu='1280'
+uci add_list network.wg0.addresses='10.8.0.1/24'
+uci set network.wg0.auto='1'
+uci commit network
+
+uci add firewall zone
+uci set firewall.@zone[-1].name='wireguard'
+uci set firewall.@zone[-1].input='ACCEPT'
+uci set firewall.@zone[-1].output='ACCEPT'
+uci set firewall.@zone[-1].forward='ACCEPT'
+uci add_list firewall.@zone[-1].network='wg0'
+uci add firewall forwarding
+uci set firewall.@forwarding[-1].src='wireguard'
+uci set firewall.@forwarding[-1].dest='wan'
+uci add firewall rule
+uci set firewall.@rule[-1].name='Allow-WireGuard'
+uci set firewall.@rule[-1].src='wan'
+uci set firewall.@rule[-1].proto='udp'
+uci set firewall.@rule[-1].dest_port='443'
+uci set firewall.@rule[-1].target='ACCEPT'
+uci commit firewall
+
+uci add_list podkop.settings.source_network_interfaces='wg0'   # чтобы podkop обрабатывал трафик из туннеля
+uci commit podkop
+/etc/init.d/network restart && fw4 reload && /etc/init.d/podkop reload
+```
+
+Без строки с `source_network_interfaces` телефон получит обычный интернет, но без обходов: podkop смотрит только
+на указанные интерфейсы. Проверить, что всё сошлось: `nft list set inet PodkopTable interfaces` — в наборе должен
+быть `wg0`.
+
 ## Если podkop не работает: диагностика
 
 Services → Podkop Monitor → кнопка **«Диагностика»** (вверху, рядом с версией). Через ~20 секунд появится отчёт —

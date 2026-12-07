@@ -14,6 +14,13 @@ echo "$VERSION" > "$B/data/usr/libexec/podkop-monitor/VERSION"
 sed -i.bak "s#@REPO@#$REPO#" "$B/data/etc/config/podkop-monitor" && rm "$B/data/etc/config/podkop-monitor.bak"
 find "$B/data" -name .DS_Store -delete
 
+# права не должны зависеть от umask машины сборки: каталоги 755, исполняемые — 755, остальное 644
+find "$B/data" -type d -exec chmod 755 {} +
+find "$B/data" -type f -exec chmod 644 {} +
+(cd files && find . -type f -perm -u+x | sed 's|^\./||') | while read -r f; do
+	[ -f "$B/data/$f" ] && chmod 755 "$B/data/$f"
+done
+
 SIZE=$(du -sk "$B/data" | cut -f1)
 sed "s#@VERSION@#$VERSION#; s#@REPO@#$REPO#; s#@SIZE@#$((SIZE * 1024))#" control/control > "$B/control/control"
 cp control/conffiles control/postinst control/prerm control/postrm "$B/control/"

@@ -1,6 +1,6 @@
 Package: podkop-monitor
 Version: @VERSION@
-Depends: libc, podkop, sing-box, jq, curl, coreutils-base64
+Depends: libc, podkop, sing-box, jq, curl, coreutils-base64, wireguard-tools, kmod-wireguard, luci-lib-uqr
 Source: https://github.com/@REPO@
 License: MIT
 Section: luci

@@ -3,14 +3,28 @@
 		"description": "Доступ LuCI к podkop-monitor",
 		"read": {
 			"file": {
-				"/tmp/podkop-monitor/*": [ "read" ],
-				"/usr/libexec/podkop-monitor/VERSION": [ "read" ],
-				"/usr/bin/podkop-monitor": [ "exec" ]
+				"/tmp/podkop-monitor/*": [
+					"read"
+				],
+				"/usr/libexec/podkop-monitor/VERSION": [
+					"read"
+				],
+				"/usr/bin/podkop-monitor": [
+					"exec"
+				],
+				"/usr/libexec/podkop-monitor/wg.sh": [
+					"exec"
+				]
 			},
-			"uci": [ "podkop-monitor", "podkop" ]
+			"uci": [
+				"podkop-monitor",
+				"podkop"
+			]
 		},
 		"write": {
-			"uci": [ "podkop-monitor" ]
+			"uci": [
+				"podkop-monitor"
+			]
 		}
 	}
 }
