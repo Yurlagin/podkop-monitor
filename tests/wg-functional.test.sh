@@ -94,7 +94,18 @@ STUB_EOF
 # ---------- заглушка ip: внешний адрес ----------
 cat > "$STUB/ip" <<'STUB_EOF'
 #!/bin/sh
-echo "    inet 203.0.113.7/24 brd 203.0.113.255 scope global wan"
+# как на GL-MT6000: устройства wan нет, белый адрес на eth1 из маршрута по умолчанию
+case "$*" in
+*"route show default"*)
+	[ "${IP_MODE:-router}" = none ] && exit 1
+	echo "default via 172.20.0.1 dev eth1 proto dhcp src 203.0.113.7 metric 10" ;;
+*"addr show dev eth1"*)
+	[ "${IP_MODE:-router}" = none ] && exit 1
+	echo "    inet 203.0.113.7/24 brd 203.0.113.255 scope global eth1" ;;
+*"addr show dev wan"*)
+	echo 'Device "wan" does not exist.' >&2; exit 1 ;;
+*) exit 1 ;;
+esac
 STUB_EOF
 
 chmod +x "$STUB"/*
@@ -138,6 +149,7 @@ eq "create отвечает ok" "$(printf '%s' "$C" | jq -r .ok)" true
 eq "имя пира" "$(printf '%s' "$C" | jq -r .name)" test-phone
 eq "свободный адрес" "$(printf '%s' "$C" | jq -r .ip)" 10.8.0.4
 eq "endpoint в ответе" "$(printf '%s' "$C" | jq -r .endpoint)" 203.0.113.7:51820
+eq "endpoint — не пустой" "$(printf '%s' "$C" | jq -r .endpoint | cut -d: -f1)" 203.0.113.7
 
 CONF=$(printf '%s' "$C" | jq -r .conf)
 printf '%s\n' "$CONF" | grep -qx 'Address = 10.8.0.4/32' && ok "в конфиге адрес пира" || no "в конфиге неверный Address"
@@ -173,6 +185,11 @@ echo "== 8. ошибки не роняют скрипт =="
 eq "delete несуществующего" "$("$WG" delete AAAA 2>&1 | jq -r .ok)" false
 eq "неизвестная команда" "$("$WG" bogus 2>&1 | jq -r .ok)" false
 eq "интерфейс не поднят" "$(WG_IFACE=nosuch "$WG" list 2>&1 | jq -r .ok)" false
+
+echo "== 9. внешний адрес не определяется =="
+NOIP=$(IP_MODE=none "$WG" create broken 2>&1)
+eq "create честно отказывает" "$(printf '%s' "$NOIP" | jq -r .ok)" false
+printf '%s' "$NOIP" | grep -q "Endpoint = :" && no "выдан конфиг с пустым endpoint" || ok "конфиг с пустым endpoint не выдан"
 
 echo
 echo "ИТОГ: провалов $FAILS"

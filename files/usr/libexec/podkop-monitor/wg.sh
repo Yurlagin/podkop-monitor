@@ -44,8 +44,20 @@ iface_mtu() {
 	echo "${m:-1280}"
 }
 
+is_ipv4() {
+	printf '%s' "$1" | grep -qE '^[0-9]{1,3}(\.[0-9]{1,3}){3}$'
+}
+
 wan_ip() {
-	ip -4 addr show dev wan 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -n1
+	# имя устройства не обязано быть wan: на GL-MT6000 белый адрес живёт на eth1,
+	# бывает pppoe-wan. Берём устройство маршрута по умолчанию, остальное — запасные варианты.
+	dev=$(ip -4 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n1)
+	for d in "$dev" wan eth1 pppoe-wan; do
+		[ -n "$d" ] || continue
+		a=$(ip -4 addr show dev "$d" 2>/dev/null | awk '/inet /{print $2; exit}' | cut -d/ -f1)
+		is_ipv4 "$a" && { printf '%s\n' "$a"; return 0; }
+	done
+	return 1
 }
 
 lock() {
@@ -136,6 +148,9 @@ cmd_create() {
 	wg_up || fail "интерфейс $IFACE не поднят — сначала поднимите WireGuard на роутере"
 	command -v wg >/dev/null 2>&1 || fail "не установлен wireguard-tools"
 
+	ep=$(wan_ip)
+	is_ipv4 "$ep" || fail "не удалось определить внешний IP роутера (WAN) — пир не создан, чтобы не выдать нерабочий конфиг"
+
 	srv_pub=$(wg show "$IFACE" public-key 2>/dev/null)
 	[ -n "$srv_pub" ] || fail "не удалось прочитать публичный ключ $IFACE"
 
@@ -187,7 +202,6 @@ cmd_create() {
 		fail "не удалось применить пира к $IFACE"
 	fi
 
-	ep=$(wan_ip)
 	port=$(iface_port)
 	mtu=$(iface_mtu)
 	sip=$(server_ip)
