@@ -14,6 +14,8 @@ IFACE=${WG_IFACE:-wg0}
 BASE=${WG_BASE:-10.8.0}
 LOCK=/tmp/podkop-monitor/wg.lock
 TMPROOT=/tmp/podkop-monitor
+# скрипт самостоятельный (common.sh не подключает): каталог может не успеть появиться после перезагрузки
+mkdir -p "$TMPROOT" 2>/dev/null
 
 json_escape() {
 	awk 'BEGIN{ORS=""} NR>1{printf "\\n"} {gsub(/\\/,"\\\\"); gsub(/"/,"\\\""); gsub(/\t/,"\\t"); printf "%s", $0}'
