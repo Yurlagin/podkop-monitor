@@ -38,5 +38,13 @@
 			"type": "view",
 			"path": "podkop-monitor/wireguard"
 		}
+	},
+	"admin/services/podkop-monitor/health": {
+		"title": "Связь",
+		"order": 4,
+		"action": {
+			"type": "view",
+			"path": "podkop-monitor/health"
+		}
 	}
 }

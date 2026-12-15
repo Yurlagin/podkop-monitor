@@ -157,6 +157,14 @@ if [ -s "$PM_STATE/sub-status" ]; then
     echo "Подписка: последняя удачная загрузка $([ "${ok_ts:-0}" -gt 0 ] && date -d @$ok_ts '+%Y-%m-%d %H:%M' || echo никогда)"
     [ -n "$fail_ts" ] && echo "  последняя неудачная: $(date -d @$fail_ts '+%Y-%m-%d %H:%M')${err:+ — $err}"
 fi
+if [ -s "$PM_RUN/download.csv" ]; then
+    echo "Последние попытки загрузки подписки"
+    tail -9 "$PM_RUN/download.csv" | awk -F, 'NF==4 { printf "  %s  попытка %d  curl %d  HTTP %03d\n", strftime("%Y-%m-%d %H:%M", $1), $2, $3, $4 }'
+fi
+if [ -s "$PM_RUN/health.csv" ]; then
+    echo "Связь за последние 12 замеров (мс, -1 нет ответа, -2 нет данных)"
+    tail -12 "$PM_RUN/health.csv" | awk -F, 'NF==9 { printf "  %s  WAN %d/%d  DNS %d  wg0 %s  рукопожатие %s\n", strftime("%Y-%m-%d %H:%M", $1), $2, $3, $4, ($5==1?"up":($5==0?"down":"?")), ($6>0?strftime("%Y-%m-%d %H:%M",$6):"—") }'
+fi
 if [ -s "$PM_STATE/sub-userinfo" ]; then
     IFS='|' read -r up down total exp < "$PM_STATE/sub-userinfo"
     awk -v u="$up" -v d="$down" -v t="$total" 'BEGIN { if (t > 0) printf "Трафик: израсходовано %.0f%%\n", (u + d) * 100 / t }'

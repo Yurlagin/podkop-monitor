@@ -4,12 +4,14 @@
 L=/usr/libexec/podkop-monitor
 
 case "$1" in
+    health)       exec $L/health.sh ;;
     check)        exec $L/check.sh ;;
     sub-update|sub-update-force)
         # обновить список серверов подписки и сразу проверить для них страну YouTube;
         # --force / sub-update-force — принять новый список, даже если серверов стало заметно меньше
         { [ "$1" = sub-update-force ] || [ "$2" = --force ]; } && export PM_SUB_FORCE=1
         $L/sub-update.sh; rc=$?
+        [ "$rc" = 0 ] || exit "$rc"
         sleep 5
         $L/country.sh
         exit $rc
@@ -47,6 +49,7 @@ case "$1" in
     *)
         cat <<EOF
 Использование: podkop-monitor <команда>
+  health        проверка прямого выхода, DNS и WireGuard
   check         прогон замеров (cron, раз в interval минут)
   sub-update [--force]  обновить список серверов подписки (+ страна YouTube);
                 --force — принять, даже если серверов стало заметно меньше

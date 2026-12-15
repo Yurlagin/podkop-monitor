@@ -9,8 +9,11 @@
 
 [ -n "$PM_SUB_URL" ] || { pm_log "подписка не задана"; exit 0; }
 
+LOCK=$PM_RUN/sub.lock
+[ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +10 2>/dev/null)" ] && rmdir "$LOCK"
+mkdir "$LOCK" 2>/dev/null || { echo "Подписка уже обновляется"; exit 1; }
 TMP=$PM_RUN/sub.$$
-trap '[ -n "$TMP" ] && rm -f "$TMP".*' EXIT
+trap '[ -n "$TMP" ] && rm -f "$TMP".*; rmdir "$LOCK"' EXIT
 : > $TMP.skip
 echo '[]' > $TMP.yt
 
@@ -34,10 +37,19 @@ fi
 os_ver=$(. /etc/openwrt_release 2>/dev/null; echo "OpenWrt ${DISTRIB_RELEASE:-?}")
 model=$(tr -cd '[:print:]' < /tmp/sysinfo/model 2>/dev/null)
 
-code=$(curl -s -L -m 30 -A "$PM_SUB_UA" -H "x-hwid: $PM_SUB_HWID" -H "x-device-os: Linux" \
-            -H "x-ver-os: $os_ver" -H "x-device-model: ${model:-OpenWrt router}" \
-            -D $TMP.hdr -o $TMP.raw -w "%{http_code}" "$PM_SUB_URL")
-[ "$code" = 200 ] || sub_fail "HTTP $code"
+. "$PM_LIB/download.sh"
+[ -f "$PM_RUN/download.csv" ] || { [ ! -f "$PM_STATE/download.csv" ] || cp "$PM_STATE/download.csv" "$PM_RUN/"; }
+# Даже после успешной загрузки сохраняем причины предыдущих сбоев.
+old_mask=$(umask)
+umask 077
+pm_download
+rc=$?
+umask "$old_mask"
+cp "$PM_RUN/download.csv" "$PM_STATE/download.new" && mv "$PM_STATE/download.new" "$PM_STATE/download.csv"
+if [ "$rc" != 0 ]; then
+    echo "$PM_DOWNLOAD_ERROR"
+    sub_fail "$PM_DOWNLOAD_ERROR"
+fi
 
 # Заглушка Remnawave (HWID не передан, лимит устройств, подписка неактивна…): одна фиктивная запись
 # с нулевым UUID на 0.0.0.0, причина — в её имени. Это не новый список серверов, а ошибка скачивания.

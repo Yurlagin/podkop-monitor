@@ -5,6 +5,8 @@ config main 'main'
 	option interval '15'
 	# сколько дней хранить историю
 	option keep_days '7'
+	# проверка WAN, DNS и WireGuard раз в 5 минут
+	option health_enabled '1'
 	# ссылка на подписку VPN-провайдера (Xray-JSON или список ссылок); пусто — только секции podkop
 	option subscription_url ''
 	option subscription_ua 'v2rayNG/1.9.30'

@@ -14,18 +14,20 @@ cron_remove() {
 }
 
 cron_install() {
-    local interval minute
+    local interval minute health
     config_get interval main interval 15
     # у каждого роутера своя минута для суточных задач — чтобы не ходить в GitHub и к провайдеру одновременно
     minute=$(( $(hexdump -n 2 -e '"%u"' /dev/urandom) % 60 ))
     cron_remove
+    config_get_bool health main health_enabled 1
+    [ "$health" = 1 ] && echo "*/5 * * * * /usr/bin/podkop-monitor health $MARK" >> $CRON
     echo "*/$interval * * * * /usr/bin/podkop-monitor check $MARK" >> $CRON
     echo "$minute 4 * * * /usr/bin/podkop-monitor daily $MARK" >> $CRON
     /etc/init.d/cron reload 2>/dev/null || /etc/init.d/cron restart
 }
 
 start_service() {
-    local enabled
+    local enabled f
     config_load podkop-monitor
     config_get enabled main enabled 1
     if [ "$enabled" != 1 ]; then
@@ -33,6 +35,11 @@ start_service() {
         return 0
     fi
     cron_install
+    mkdir -p /tmp/podkop-monitor
+    for f in health.csv download.csv; do
+        [ -f "/tmp/podkop-monitor/$f" ] || [ ! -f "/etc/podkop-monitor/$f" ] || cp "/etc/podkop-monitor/$f" /tmp/podkop-monitor/
+    done
+    ( sleep 2; /usr/bin/podkop-monitor health ) </dev/null >/dev/null 2>&1 &
 
     # ссылку на подписку поменяли в настройках — пересобрать список серверов в фоне
     local url

@@ -184,14 +184,14 @@ return view.extend({
 
 	// --- фоновые команды (check, sub-update, upgrade) ---
 	runBg(cmd, title, reload, args) {
-		ui.showModal(title, [E('p', { 'class': 'spinning' }, 'Выполняется, это может занять до минуты…')]);
+		ui.showModal(title, [E('p', { 'class': 'spinning' }, 'Выполняется, это может занять несколько минут…')]);
 		const started = Date.now();
 		return fs.exec(CLI, ['bg', cmd].concat(args || [])).then(() => new Promise(resolve => {
 			const tick = () => L.resolveDefault(fs.read(`${RUN}/${cmd}.rc`), null).then(rc => {
 				if (rc === null && Date.now() - started < 300000) return setTimeout(tick, 2000);
 				return L.resolveDefault(fs.read(`${RUN}/${cmd}.log`), '').then(log => {
 					ui.showModal(title, [
-						E('pre', { 'style': 'max-height:300px;overflow:auto;white-space:pre-wrap' }, log || (rc === null ? 'Нет ответа' : 'Готово')),
+						E('pre', { 'style': 'max-height:300px;overflow:auto;white-space:pre-wrap' }, log || (rc === null ? 'Нет ответа' : (+rc ? 'Команда завершилась с ошибкой. Проверьте журнал.' : 'Готово'))),
 						E('div', { 'class': 'right' }, E('button', {
 							'class': 'cbi-button cbi-button-positive',
 							'click': () => { ui.hideModal(); reload ? location.reload() : this.refresh(); }

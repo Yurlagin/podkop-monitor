@@ -36,6 +36,11 @@ return view.extend({
 		[['1', '1 день'], ['3', '3 дня'], ['7', '7 дней'], ['14', '14 дней']].forEach(([k, v]) => o.value(k, v));
 		o.default = '7';
 
+		o = s.taboption('main', form.Flag, 'health_enabled', 'История связи',
+			'Раз в 5 минут проверять HTTPS через WAN к 1.1.1.1 и 8.8.8.8, DNS роутера и состояние wg0.');
+		o.default = '1';
+		o.rmempty = false;
+
 		o = s.taboption('main', form.Flag, 'youtube_country', 'Проверять страну YouTube',
 			'Раз в сутки узнаёт, какую страну видит YouTube через каждый сервер подписки (от неё зависит реклама). ' +
 			'Использует недокументированный ответ YouTube и может перестать работать.');
